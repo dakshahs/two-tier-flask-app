@@ -1,4 +1,7 @@
-pipeline{ 
+pipeline{
+    
+    agent any
+    
     stages{
         stage("Code Clone"){
             steps{
