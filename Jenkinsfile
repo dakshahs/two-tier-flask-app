@@ -1,6 +1,4 @@
-pipeline{
-    
-    
+pipeline{ 
     stages{
         stage("Code Clone"){
             steps{
