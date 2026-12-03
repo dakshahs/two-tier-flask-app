@@ -1,5 +1,5 @@
 pipeline {
-    agent { label "dev"}; 
+    agent any 
 
     environment {
         DOCKER_IMAGE = 'two-tier-flask-app'
