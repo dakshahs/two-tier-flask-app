@@ -1,5 +1,8 @@
+
 pipeline {
-    agent any 
+    agent {
+        label 'dev'
+    }
 
     environment {
         DOCKER_IMAGE = 'two-tier-flask-app'
@@ -16,13 +19,12 @@ pipeline {
 
         stage('Trivy File System Scan') {
             steps {
-                sh 'trivy fs .'
-            }
-        }
-
-        stage('Build') {
-            steps {
-                sh 'docker build -t two-tier-flask-app:latest .'
+                sh '''
+                    trivy fs \
+                    --scanners vuln,secret \
+                    --severity HIGH,CRITICAL \
+                    --exit-code 1 .
+                '''
             }
         }
 
@@ -36,6 +38,14 @@ pipeline {
             }
         }
 
+        stage('Docker Build') {
+            steps {
+                sh '''
+                    docker build -t ${DOCKER_IMAGE}:latest .
+                '''
+            }
+        }
+
         stage('Push to Docker Hub') {
             steps {
                 withCredentials([usernamePassword(
@@ -44,15 +54,16 @@ pipeline {
                     passwordVariable: 'DOCKER_PASS'
                 )]) {
                     sh '''
+                        set -e
+                        trap 'docker logout || true' EXIT
+
                         echo "$DOCKER_PASS" | docker login \
                             -u "$DOCKER_USER" --password-stdin
 
-                        docker tag two-tier-flask-app:latest \
-                            "$DOCKER_USER/two-tier-flask-app:latest"
+                        docker tag ${DOCKER_IMAGE}:latest \
+                            "$DOCKER_USER/${DOCKER_IMAGE}:latest"
 
-                        docker push "$DOCKER_USER/two-tier-flask-app:latest"
-
-                        docker logout
+                        docker push "$DOCKER_USER/${DOCKER_IMAGE}:latest"
                     '''
                 }
             }
@@ -60,7 +71,9 @@ pipeline {
 
         stage('Deploy') {
             steps {
-                sh 'docker compose up -d --build flask-app'
+                sh '''
+                    docker compose up -d --build flask-app
+                '''
             }
         }
     }
@@ -72,6 +85,10 @@ pipeline {
 
         failure {
             echo 'Pipeline failed. Check the Console Output.'
+        }
+
+        always {
+            echo 'Pipeline execution finished.'
         }
     }
 }
